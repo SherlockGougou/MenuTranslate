@@ -10,6 +10,7 @@
 		01F820630DE18BE3B6600632 /* SettingsServiceSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46671F4F89B5A91C5B4062C5 /* SettingsServiceSection.swift */; };
 		03AE42131E3843C362C34AEC /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D58C644F2B90E0D216FCF42 /* AppDelegate.swift */; };
 		0D4A2A052BA4BAC65187A854 /* TargetLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B65D7378296E13574851E1C /* TargetLanguage.swift */; };
+		0F4A55068F657592C24A622A /* LaunchAtLoginStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59248D02970A0EBEC0487017 /* LaunchAtLoginStateTests.swift */; };
 		10B79849779A2BCB19DD1D48 /* EndpointResolverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF8859351E340DA73F4E6CCE /* EndpointResolverTests.swift */; };
 		11E142D4736767DA3A52E3D9 /* TranslationHistoryStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06BF16D2EA36309BE47881B0 /* TranslationHistoryStoreTests.swift */; };
 		1F0D14317BAF86D0D2B9357F /* PasteboardService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A82919CE01120DC7A5A9296B /* PasteboardService.swift */; };
@@ -89,6 +90,7 @@
 		524538CB41CB01D0829E3BE4 /* SettingsAboutSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsAboutSection.swift; sourceTree = "<group>"; };
 		53956A517C6CF2CC5B80D228 /* StatusItemController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusItemController.swift; sourceTree = "<group>"; };
 		53D37DD3648627B961488779 /* OpenAIResponseParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenAIResponseParserTests.swift; sourceTree = "<group>"; };
+		59248D02970A0EBEC0487017 /* LaunchAtLoginStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchAtLoginStateTests.swift; sourceTree = "<group>"; };
 		5A80258EC5CFA52ADB647FE3 /* TranslationTextView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationTextView.swift; sourceTree = "<group>"; };
 		5AC39EBC5EBD463F7AEA7D26 /* SecretStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecretStore.swift; sourceTree = "<group>"; };
 		6102F964E15938231E735859 /* SettingsTranslationPreferencesSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsTranslationPreferencesSection.swift; sourceTree = "<group>"; };
@@ -171,6 +173,7 @@
 				9335F3B3407D2FC2C427BC7E /* AppSettingsStoreTests.swift */,
 				EF8859351E340DA73F4E6CCE /* EndpointResolverTests.swift */,
 				34EC4DE7F6277F77EA0BA693 /* KeychainSecretStoreTests.swift */,
+				59248D02970A0EBEC0487017 /* LaunchAtLoginStateTests.swift */,
 				AA6545B95247BCFB49347DF4 /* OpenAICompatibleServiceTests.swift */,
 				53D37DD3648627B961488779 /* OpenAIResponseParserTests.swift */,
 				1AD8E4A7D622B7A9C23252E6 /* ServiceConfigurationSavePlannerTests.swift */,
@@ -388,6 +391,7 @@
 				6B6489735AD36D0C5F03824A /* AppSettingsStoreTests.swift in Sources */,
 				10B79849779A2BCB19DD1D48 /* EndpointResolverTests.swift in Sources */,
 				4CAB2B2D387751EA9014AEA0 /* KeychainSecretStoreTests.swift in Sources */,
+				0F4A55068F657592C24A622A /* LaunchAtLoginStateTests.swift in Sources */,
 				CACBDD3073237C18047DB0D7 /* OpenAICompatibleServiceTests.swift in Sources */,
 				AA851E59A796F017CF463282 /* OpenAIResponseParserTests.swift in Sources */,
 				8FCB6BB8C787AB0CC522BDD1 /* ServiceConfigurationSavePlannerTests.swift in Sources */,

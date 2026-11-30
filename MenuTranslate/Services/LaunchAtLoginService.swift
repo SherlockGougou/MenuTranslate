@@ -7,6 +7,19 @@ enum LaunchAtLoginState: Equatable {
     case requiresApproval
     case unavailable(String)
 
+    init(status: SMAppService.Status) {
+        switch status {
+        case .notRegistered, .notFound:
+            self = .notRegistered
+        case .enabled:
+            self = .enabled
+        case .requiresApproval:
+            self = .requiresApproval
+        @unknown default:
+            self = .unavailable("当前登录项状态不可用")
+        }
+    }
+
     var isOn: Bool {
         switch self {
         case .enabled, .requiresApproval:
@@ -38,29 +51,19 @@ protocol LaunchAtLoginManaging {
 
 struct LaunchAtLoginService: LaunchAtLoginManaging {
     var state: LaunchAtLoginState {
-        switch SMAppService.mainApp.status {
-        case .notRegistered:
-            return .notRegistered
-        case .enabled:
-            return .enabled
-        case .requiresApproval:
-            return .requiresApproval
-        case .notFound:
-            return .unavailable("系统无法找到当前登录项")
-        @unknown default:
-            return .unavailable("当前登录项状态不可用")
-        }
+        LaunchAtLoginState(status: SMAppService.mainApp.status)
     }
 
     func setEnabled(_ enabled: Bool) throws {
         let service = SMAppService.mainApp
+        let status = service.status
         if enabled {
-            guard service.status == .notRegistered else {
+            guard status == .notRegistered || status == .notFound else {
                 return
             }
             try service.register()
         } else {
-            guard service.status != .notRegistered else {
+            guard status == .enabled || status == .requiresApproval else {
                 return
             }
             try service.unregister()

@@ -114,7 +114,7 @@ python3 script/mock_openai_server.py
 ./script/test.sh
 ```
 
-当前共有 88 个 XCTest 用例，覆盖端点规范化、响应解析、配置与密钥变更、Keychain、翻译偏好、历史持久化、提示词、取消和迟到响应隔离。CI 在 GitHub 官方 `xcode-27` runner 上使用 Xcode 27.2 执行同一脚本。
+当前共有 90 个 XCTest 用例，覆盖端点规范化、响应解析、配置与密钥变更、Keychain、登录项状态、翻译偏好、历史持久化、提示词、取消和迟到响应隔离。CI 在 GitHub 官方 `xcode-27` runner 上使用 Xcode 27.2 执行同一脚本。
 
 工程配置以 `project.yml` 为准。修改构建目标或 Info.plist 配置后运行 `xcodegen generate`，不要手工编辑生成的 `MenuTranslate.xcodeproj`。
 
@@ -123,7 +123,6 @@ python3 script/mock_openai_server.py
 - 当前发布方式是源码构建，不提供已签名或公证的 DMG。
 - 界面目前只有简体中文；OCR、划词、文档翻译、收藏、搜索和跨设备同步不在当前范围。
 - Liquid Glass 侧栏需要 macOS 26+；macOS 13–15 使用材质回退，但未在每种系统版本上完成逐项人工验收。
-- 本地 ad-hoc 构建中，`SMAppService.mainApp.status` 可能返回 `.notFound`，导致应用内“开机启动”不可用；可在“系统设置 → 通用 → 登录项与扩展”中手动添加。
 - 尚未在 Intel Mac 上完成运行验证。
 - 不同 OpenAI 兼容服务对提示词、模型列表和响应格式的遵循程度可能不同；真实提供商兼容性需要按所用服务单独确认。
 
