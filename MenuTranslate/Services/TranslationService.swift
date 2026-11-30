@@ -17,6 +17,7 @@ protocol TranslationServicing {
 
     func listModels(
         address: String,
+        format: ServiceAPIFormat,
         apiKey: String?
     ) async throws -> [String]
 }
@@ -55,9 +56,20 @@ extension TranslationServicing {
             timeout: timeout
         )
     }
+
+    func listModels(
+        address: String,
+        apiKey: String?
+    ) async throws -> [String] {
+        try await listModels(
+            address: address,
+            format: .openAIChat,
+            apiKey: apiKey
+        )
+    }
 }
 
-struct OpenAICompatibleService: TranslationServicing {
+struct RemoteTranslationService: TranslationServicing {
     private static let maximumResponseBytes = 2 * 1024 * 1024
     private static let modelListTimeout: TimeInterval = 15
     typealias SessionFactory = (URLSessionConfiguration) -> URLSession
@@ -84,53 +96,37 @@ struct OpenAICompatibleService: TranslationServicing {
         apiKey: String?,
         timeout: TimeInterval
     ) async throws -> String {
-        let resolved: ResolvedEndpoint
+        let request: URLRequest
         do {
-            resolved = try EndpointResolver.resolve(configuration.address)
+            request = try makeTranslationRequest(
+                text: text,
+                target: target,
+                preference: preference,
+                configuration: configuration,
+                apiKey: apiKey,
+                timeout: timeout
+            )
         } catch {
             throw TranslationError.invalidConfiguration(
                 error.localizedDescription
             )
         }
 
-        var request = URLRequest(url: resolved.requestURL)
-        request.httpMethod = "POST"
-        request.timeoutInterval = timeout
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        if let apiKey, !apiKey.isEmpty {
-            request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
-        }
-
-        let payload = ChatCompletionRequest(
-            model: configuration.model,
-            messages: TranslationPromptBuilder.messages(
-                text: text,
-                target: target,
-                preference: preference
-            ),
-            stream: false
-        )
-        request.httpBody = try JSONEncoder().encode(payload)
-
-        let session = makeSession(timeout: timeout)
-        defer {
-            session.finishTasksAndInvalidate()
-        }
-
         let data: Data
-        let response: URLResponse
+        let httpResponse: HTTPURLResponse
         do {
-            (data, response) = try await session.data(for: request)
-        } catch let error as URLError {
+            (data, httpResponse) = try await perform(
+                request,
+                timeout: timeout
+            )
+        } catch TransportError.url(let error) {
             throw TranslationError.from(urlError: error)
-        } catch is CancellationError {
+        } catch TransportError.cancelled {
             throw TranslationError.cancelled
-        } catch {
-            throw TranslationError.offline
-        }
-        guard let httpResponse = response as? HTTPURLResponse else {
+        } catch TransportError.invalidResponse {
             throw TranslationError.invalidResponse
+        } catch TransportError.other {
+            throw TranslationError.offline
         }
         guard (200..<300).contains(httpResponse.statusCode) else {
             throw TranslationError.httpStatus(httpResponse.statusCode)
@@ -140,7 +136,10 @@ struct OpenAICompatibleService: TranslationServicing {
         }
 
         do {
-            return try OpenAIResponseParser.parse(data)
+            return try TranslationResponseParser.parse(
+                data,
+                format: configuration.format
+            )
         } catch TranslationResponseParserError.empty {
             throw TranslationError.emptyResponse
         } catch TranslationResponseParserError.truncated {
@@ -168,11 +167,15 @@ struct OpenAICompatibleService: TranslationServicing {
 
     func listModels(
         address: String,
+        format: ServiceAPIFormat,
         apiKey: String?
     ) async throws -> [String] {
         let resolved: ResolvedEndpoint
         do {
-            resolved = try EndpointResolver.resolve(address)
+            resolved = try EndpointResolver.resolve(
+                address,
+                format: format
+            )
         } catch {
             throw ModelListError.invalidConfiguration(error.localizedDescription)
         }
@@ -181,28 +184,27 @@ struct OpenAICompatibleService: TranslationServicing {
         request.httpMethod = "GET"
         request.timeoutInterval = Self.modelListTimeout
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        if let apiKey, !apiKey.isEmpty {
-            request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
-        }
-
-        let session = makeSession(timeout: Self.modelListTimeout)
-        defer {
-            session.finishTasksAndInvalidate()
-        }
+        applyAuthorizationHeaders(
+            to: &request,
+            format: format,
+            apiKey: apiKey
+        )
 
         let data: Data
-        let response: URLResponse
+        let httpResponse: HTTPURLResponse
         do {
-            (data, response) = try await session.data(for: request)
-        } catch let error as URLError {
+            (data, httpResponse) = try await perform(
+                request,
+                timeout: Self.modelListTimeout
+            )
+        } catch TransportError.url(let error) {
             throw ModelListError.from(urlError: error)
-        } catch is CancellationError {
+        } catch TransportError.cancelled {
             throw ModelListError.cancelled
-        } catch {
-            throw ModelListError.offline
-        }
-        guard let httpResponse = response as? HTTPURLResponse else {
+        } catch TransportError.invalidResponse {
             throw ModelListError.invalidResponse
+        } catch TransportError.other {
+            throw ModelListError.offline
         }
         guard (200..<300).contains(httpResponse.statusCode) else {
             throw ModelListError.httpStatus(httpResponse.statusCode)
@@ -211,21 +213,43 @@ struct OpenAICompatibleService: TranslationServicing {
             throw ModelListError.responseTooLarge
         }
 
-        let responsePayload: ModelListResponse
-        do {
-            responsePayload = try JSONDecoder().decode(
-                ModelListResponse.self,
-                from: data
-            )
-        } catch {
-            throw ModelListError.invalidResponse
+        let rawIdentifiers: [String]
+        switch format {
+        case .gemini:
+            let responsePayload: GeminiModelListResponse
+            do {
+                responsePayload = try JSONDecoder().decode(
+                    GeminiModelListResponse.self,
+                    from: data
+                )
+            } catch {
+                throw ModelListError.invalidResponse
+            }
+            guard let models = responsePayload.models else {
+                throw ModelListError.invalidResponse
+            }
+            rawIdentifiers = models.map(\.name)
+        case .openAIChat, .openAIResponses, .anthropicMessages:
+            let responsePayload: ModelListResponse
+            do {
+                responsePayload = try JSONDecoder().decode(
+                    ModelListResponse.self,
+                    from: data
+                )
+            } catch {
+                throw ModelListError.invalidResponse
+            }
+            rawIdentifiers = responsePayload.data.map(\.id)
         }
 
         var seen = Set<String>()
-        let modelIDs = responsePayload.data.compactMap { model -> String? in
-            let identifier = model.id.trimmingCharacters(
+        let modelIDs = rawIdentifiers.compactMap { rawIdentifier -> String? in
+            var identifier = rawIdentifier.trimmingCharacters(
                 in: .whitespacesAndNewlines
             )
+            if format == .gemini, identifier.hasPrefix("models/") {
+                identifier.removeFirst("models/".count)
+            }
             guard !identifier.isEmpty, seen.insert(identifier).inserted else {
                 return nil
             }
@@ -240,6 +264,136 @@ struct OpenAICompatibleService: TranslationServicing {
         return modelIDs
     }
 
+    private func makeTranslationRequest(
+        text: String,
+        target: TargetLanguage,
+        preference: TranslationPreference,
+        configuration: ServiceConfiguration,
+        apiKey: String?,
+        timeout: TimeInterval
+    ) throws -> URLRequest {
+        let resolved = try EndpointResolver.resolve(
+            configuration.address,
+            format: configuration.format
+        )
+        let url = try resolved.translationURL(model: configuration.model)
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = timeout
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        applyAuthorizationHeaders(
+            to: &request,
+            format: configuration.format,
+            apiKey: apiKey
+        )
+
+        let systemPrompt = TranslationPromptBuilder.systemPrompt(
+            target: target,
+            preference: preference
+        )
+        switch configuration.format {
+        case .openAIChat:
+            let payload = ChatCompletionRequest(
+                model: configuration.model,
+                messages: TranslationPromptBuilder.messages(
+                    text: text,
+                    target: target,
+                    preference: preference
+                ),
+                stream: false
+            )
+            request.httpBody = try JSONEncoder().encode(payload)
+        case .openAIResponses:
+            let payload = OpenAIResponsesRequest(
+                model: configuration.model,
+                instructions: systemPrompt,
+                input: text,
+                store: false
+            )
+            request.httpBody = try JSONEncoder().encode(payload)
+        case .anthropicMessages:
+            let payload = AnthropicMessageRequest(
+                model: configuration.model,
+                maxTokens: 8_192,
+                system: systemPrompt,
+                messages: [ChatMessage(role: "user", content: text)]
+            )
+            request.httpBody = try JSONEncoder().encode(payload)
+        case .gemini:
+            let payload = GeminiGenerateContentRequest(
+                systemInstruction: .init(
+                    role: nil,
+                    parts: [.init(text: systemPrompt)]
+                ),
+                contents: [
+                    .init(role: "user", parts: [.init(text: text)]),
+                ]
+            )
+            request.httpBody = try JSONEncoder().encode(payload)
+        }
+        return request
+    }
+
+    private func applyAuthorizationHeaders(
+        to request: inout URLRequest,
+        format: ServiceAPIFormat,
+        apiKey: String?
+    ) {
+        if format == .anthropicMessages {
+            request.setValue(
+                "2023-06-01",
+                forHTTPHeaderField: "anthropic-version"
+            )
+        }
+        guard let apiKey, !apiKey.isEmpty else {
+            return
+        }
+
+        switch format {
+        case .openAIChat, .openAIResponses:
+            request.setValue(
+                "Bearer \(apiKey)",
+                forHTTPHeaderField: "Authorization"
+            )
+        case .anthropicMessages:
+            request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
+            request.setValue(
+                "Bearer \(apiKey)",
+                forHTTPHeaderField: "Authorization"
+            )
+        case .gemini:
+            request.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
+        }
+    }
+
+    private func perform(
+        _ request: URLRequest,
+        timeout: TimeInterval
+    ) async throws -> (Data, HTTPURLResponse) {
+        let session = makeSession(timeout: timeout)
+        defer {
+            session.finishTasksAndInvalidate()
+        }
+
+        do {
+            let (data, response) = try await session.data(for: request)
+            guard let httpResponse = response as? HTTPURLResponse else {
+                throw TransportError.invalidResponse
+            }
+            return (data, httpResponse)
+        } catch let error as URLError {
+            throw TransportError.url(error)
+        } catch is CancellationError {
+            throw TransportError.cancelled
+        } catch let error as TransportError {
+            throw error
+        } catch {
+            throw TransportError.other
+        }
+    }
+
     private func makeSession(timeout: TimeInterval) -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = timeout
@@ -249,6 +403,13 @@ struct OpenAICompatibleService: TranslationServicing {
         configuration.urlCache = nil
         configuration.waitsForConnectivity = false
         return sessionFactory(configuration)
+    }
+
+    private enum TransportError: Error {
+        case url(URLError)
+        case cancelled
+        case invalidResponse
+        case other
     }
 }
 

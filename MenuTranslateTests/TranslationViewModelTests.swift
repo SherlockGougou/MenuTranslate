@@ -438,6 +438,7 @@ private final class MockTranslationService: TranslationServicing {
 
     func listModels(
         address: String,
+        format: ServiceAPIFormat,
         apiKey: String?
     ) async throws -> [String] {
         []
@@ -469,6 +470,7 @@ private final class DelayedTranslationService: TranslationServicing {
 
     func listModels(
         address: String,
+        format: ServiceAPIFormat,
         apiKey: String?
     ) async throws -> [String] {
         []

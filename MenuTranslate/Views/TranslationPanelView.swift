@@ -246,7 +246,7 @@ struct TranslationPanelView: View {
             Text("尚未配置翻译服务")
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
-            Text("配置 OpenAI 兼容端点与模型后即可开始翻译。")
+            Text("配置翻译端点、响应格式与模型后即可开始翻译。")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

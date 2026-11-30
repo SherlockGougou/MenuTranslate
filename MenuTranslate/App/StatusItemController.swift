@@ -131,6 +131,13 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         )
         settingsItem.target = self
         menu.addItem(settingsItem)
+        let repositoryItem = NSMenuItem(
+            title: "GitHub 仓库",
+            action: #selector(openRepository),
+            keyEquivalent: ""
+        )
+        repositoryItem.target = self
+        menu.addItem(repositoryItem)
         menu.addItem(.separator())
 
         let quitItem = NSMenuItem(
@@ -152,6 +159,11 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     @objc
     private func quitApplication() {
         NSApp.terminate(nil)
+    }
+
+    @objc
+    private func openRepository() {
+        NSWorkspace.shared.open(AppLinks.repositoryURL)
     }
 
     func popoverWillShow(_ notification: Notification) {

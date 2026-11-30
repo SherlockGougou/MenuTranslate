@@ -5,6 +5,7 @@ struct SettingsView: View {
     @ObservedObject var viewModel: SettingsViewModel
     @ObservedObject var settings: AppSettingsStore
     @ObservedObject var activity: ActivityCoordinator
+    @ObservedObject var updateCheck: UpdateCheckController
 
     @State private var selection: SettingsPane? = .service
 
@@ -78,7 +79,7 @@ struct SettingsView: View {
             case .general:
                 SettingsGeneralSection(viewModel: viewModel)
             case .about:
-                SettingsAboutSection()
+                SettingsAboutSection(updateCheck: updateCheck)
             }
         }
     }
@@ -123,7 +124,7 @@ private enum SettingsPane: String, CaseIterable, Identifiable {
     var subtitle: String {
         switch self {
         case .service:
-            return "配置 OpenAI 兼容端点、密钥与模型。"
+            return "配置自定义端点、响应格式、密钥与模型。"
         case .preferences:
             return "为目标语言设置默认语气与自定义要求。"
         case .general:

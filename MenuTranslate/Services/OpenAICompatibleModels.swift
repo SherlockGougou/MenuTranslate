@@ -11,11 +11,59 @@ struct ChatCompletionRequest: Encodable {
     let stream: Bool
 }
 
+struct OpenAIResponsesRequest: Encodable {
+    let model: String
+    let instructions: String
+    let input: String
+    let store: Bool
+}
+
+struct AnthropicMessageRequest: Encodable {
+    let model: String
+    let maxTokens: Int
+    let system: String
+    let messages: [ChatMessage]
+
+    enum CodingKeys: String, CodingKey {
+        case model
+        case maxTokens = "max_tokens"
+        case system
+        case messages
+    }
+}
+
+struct GeminiGenerateContentRequest: Encodable {
+    let systemInstruction: GeminiContent
+    let contents: [GeminiContent]
+
+    struct GeminiContent: Encodable {
+        let role: String?
+        let parts: [GeminiPart]
+    }
+
+    struct GeminiPart: Encodable {
+        let text: String
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case systemInstruction
+        case contents
+    }
+}
+
 struct ModelListResponse: Decodable {
     let data: [Model]
 
     struct Model: Decodable {
         let id: String
+    }
+}
+
+struct GeminiModelListResponse: Decodable {
+    let models: [Model]?
+
+    struct Model: Decodable {
+        let name: String
     }
 }
 

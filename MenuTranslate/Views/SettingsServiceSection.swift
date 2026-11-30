@@ -10,19 +10,38 @@ struct SettingsServiceSection: View {
         SettingsCard {
             VStack(alignment: .leading, spacing: 16) {
                 field(
-                    title: "API 地址",
-                    help: "可选择常用服务，也可填写其他 Base URL 或完整的 /chat/completions 地址"
+                    title: "响应类型",
+                    help: viewModel.formatHelpText
                 ) {
-                    HStack(spacing: 8) {
+                    Picker(
+                        "响应类型",
+                        selection: $viewModel.formatDraft
+                    ) {
+                        ForEach(ServiceAPIFormat.allCases) { format in
+                            Text(format.displayName)
+                                .tag(format)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .accessibilityLabel("响应类型")
+                }
+
+                field(
+                    title: "API 地址",
+                    help: "可选择常用服务，也可填写其他 Base URL 或与响应类型对应的完整请求地址"
+                ) {
+                    VStack(alignment: .leading, spacing: 6) {
                         Text("快速选择")
                             .font(.caption)
                             .foregroundStyle(.secondary)
 
-                        ForEach(ServiceEndpointPreset.allCases) { preset in
-                            endpointPresetButton(preset)
+                        HStack(spacing: 6) {
+                            ForEach(ServiceEndpointPreset.allCases) { preset in
+                                endpointPresetButton(preset)
+                            }
+                            customEndpointButton
                         }
-
-                        Spacer(minLength: 0)
                     }
 
                     TextField(
@@ -33,6 +52,15 @@ struct SettingsServiceSection: View {
                     .disableAutocorrection(true)
                     .focused($endpointFocused)
                     .accessibilityLabel("API 地址")
+
+                    if let requestURLPreview = viewModel.requestURLPreview {
+                        Text("请求：\(requestURLPreview)")
+                            .font(.caption2.monospaced())
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .textSelection(.enabled)
+                    }
                 }
 
                 field(
@@ -108,7 +136,7 @@ struct SettingsServiceSection: View {
 
                 field(
                     title: "模型",
-                    help: "可手动填写，或先获取服务端支持的模型列表后选择"
+                    help: viewModel.modelHelpText
                 ) {
                     HStack(spacing: 8) {
                         TextField("例如 gpt-4.1-mini", text: $viewModel.modelDraft)
@@ -362,6 +390,35 @@ struct SettingsServiceSection: View {
             .buttonStyle(.bordered)
             .controlSize(.small)
             .help("填入 \(preset.displayName) 端点：\(preset.address)")
+        }
+    }
+
+    @ViewBuilder
+    private var customEndpointButton: some View {
+        if viewModel.isUsingCustomEndpoint {
+            Button("自定义") {
+                viewModel.selectCustomEndpoint()
+                DispatchQueue.main.async {
+                    endpointFocused = true
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.small)
+            .help("当前使用自定义端点")
+            .accessibilityLabel("自定义端点")
+            .accessibilityAddTraits(.isSelected)
+            .accessibilityValue("当前端点")
+        } else {
+            Button("自定义") {
+                viewModel.selectCustomEndpoint()
+                DispatchQueue.main.async {
+                    endpointFocused = true
+                }
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .help("手动填写自定义 Base URL 或完整请求地址")
+            .accessibilityLabel("自定义端点")
         }
     }
 

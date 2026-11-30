@@ -1,7 +1,7 @@
 import XCTest
 @testable import MenuTranslate
 
-final class OpenAICompatibleServiceTests: XCTestCase {
+final class RemoteTranslationServiceTests: XCTestCase {
     override func tearDown() {
         MockURLProtocol.handler = nil
         super.tearDown()
@@ -286,22 +286,26 @@ final class OpenAICompatibleServiceTests: XCTestCase {
         }
     }
 
-    private func makeService() -> OpenAICompatibleService {
+    private func makeService() -> RemoteTranslationService {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [MockURLProtocol.self]
-        return OpenAICompatibleService { _ in
+        return RemoteTranslationService { _ in
             URLSession(configuration: configuration)
         }
     }
 
-    private func configuration() throws -> ServiceConfiguration {
+    private func configuration(
+        format: ServiceAPIFormat = .openAIChat
+    ) throws -> ServiceConfiguration {
         let resolved = try EndpointResolver.resolve(
-            "https://api.example.com/v1"
+            "https://api.example.com/v1",
+            format: format
         )
         return ServiceConfiguration(
             address: resolved.normalizedAddress,
             model: "test-model",
-            originKey: resolved.originKey
+            originKey: resolved.originKey,
+            format: format
         )
     }
 

@@ -29,6 +29,15 @@ final class SettingsViewModel: ObservableObject {
             formDidChange()
         }
     }
+    @Published var formatDraft: ServiceAPIFormat {
+        didSet {
+            guard !isApplyingDrafts, formatDraft != oldValue else {
+                return
+            }
+            modelListInputDidChange()
+            formDidChange()
+        }
+    }
     @Published var modelDraft: String {
         didSet {
             guard !isApplyingDrafts, modelDraft != oldValue else {
@@ -96,6 +105,7 @@ final class SettingsViewModel: ObservableObject {
         self.activity = activity
         self.launchAtLogin = launchAtLogin
         self.endpointDraft = settings.configuration.address
+        self.formatDraft = settings.configuration.format
         self.modelDraft = settings.configuration.model
         self.launchAtLoginState = launchAtLogin.state
         refreshStoredKeyState()
@@ -104,6 +114,7 @@ final class SettingsViewModel: ObservableObject {
     var hasUnsavedChanges: Bool {
         endpointDraft.trimmingCharacters(in: .whitespacesAndNewlines)
             != settings.configuration.address
+            || formatDraft != settings.configuration.format
             || modelDraft.trimmingCharacters(in: .whitespacesAndNewlines)
                 != settings.configuration.model
             || !apiKeyDraft.isEmpty
@@ -147,6 +158,31 @@ final class SettingsViewModel: ObservableObject {
         return "未设置密钥"
     }
 
+    var formatHelpText: String {
+        "\(formatDraft.helpText)。System One 为结构化决策协议，不返回译文，因此未列入翻译协议。"
+    }
+
+    var modelHelpText: String {
+        if formatDraft == .gemini {
+            return "可手动填写，或获取模型列表后选择；Gemini 模型会写入请求路径"
+        }
+        return "可手动填写，或先获取服务端支持的模型列表后选择"
+    }
+
+    var requestURLPreview: String? {
+        guard let resolved = try? EndpointResolver.resolve(
+            endpointDraft,
+            format: formatDraft
+        ) else {
+            return nil
+        }
+        let trimmedModel = modelDraft.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        )
+        let model = trimmedModel.isEmpty ? "model" : trimmedModel
+        return try? resolved.translationURL(model: model).absoluteString
+    }
+
     var launchAtLoginIsOn: Bool {
         launchAtLoginState.isOn
     }
@@ -171,14 +207,38 @@ final class SettingsViewModel: ObservableObject {
     }
 
     func applyEndpointPreset(_ preset: ServiceEndpointPreset) {
+        formatDraft = preset.format
         endpointDraft = preset.address
     }
 
+    var isUsingCustomEndpoint: Bool {
+        let trimmedAddress = endpointDraft.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        )
+        guard !trimmedAddress.isEmpty else {
+            return false
+        }
+        return ServiceEndpointPreset.allCases.allSatisfy {
+            !isUsingEndpointPreset($0)
+        }
+    }
+
+    func selectCustomEndpoint() {
+        guard !isUsingCustomEndpoint else {
+            return
+        }
+        endpointDraft = ""
+    }
+
     func isUsingEndpointPreset(_ preset: ServiceEndpointPreset) -> Bool {
-        guard let resolved = try? EndpointResolver.resolve(endpointDraft) else {
+        guard let resolved = try? EndpointResolver.resolve(
+            endpointDraft,
+            format: formatDraft
+        ) else {
             return false
         }
         return resolved.normalizedAddress == preset.address
+            && formatDraft == preset.format
     }
 
     func fetchModels() {
@@ -188,7 +248,10 @@ final class SettingsViewModel: ObservableObject {
 
         let resolved: ResolvedEndpoint
         do {
-            resolved = try EndpointResolver.resolve(endpointDraft)
+            resolved = try EndpointResolver.resolve(
+                endpointDraft,
+                format: formatDraft
+            )
         } catch {
             modelListState = .failure(
                 ModelListError.invalidConfiguration(
@@ -211,6 +274,7 @@ final class SettingsViewModel: ObservableObject {
         availableModels = []
         modelListState = .loading
         let address = endpointDraft
+        let format = formatDraft
 
         var token: ActivityCoordinator.Token?
         token = activity.start(kind: .modelList) { [weak self] in
@@ -230,6 +294,7 @@ final class SettingsViewModel: ObservableObject {
             do {
                 let models = try await self.service.listModels(
                     address: address,
+                    format: format,
                     apiKey: apiKey
                 )
                 guard self.activity.isActive(token) else {
@@ -298,6 +363,7 @@ final class SettingsViewModel: ObservableObject {
             plan = try ServiceConfigurationSavePlanner.makePlan(
                 address: endpointDraft,
                 model: modelDraft,
+                format: formatDraft,
                 currentConfiguration: settings.configuration,
                 existingKeyExists: existingKey != nil,
                 newAPIKey: apiKeyDraft,
@@ -328,6 +394,7 @@ final class SettingsViewModel: ObservableObject {
         applyDraft(
             endpoint: plan.configuration.address,
             model: plan.configuration.model,
+            format: plan.configuration.format,
             apiKey: "",
             deleteKey: false
         )
@@ -426,6 +493,7 @@ final class SettingsViewModel: ObservableObject {
         applyDraft(
             endpoint: settings.configuration.address,
             model: settings.configuration.model,
+            format: settings.configuration.format,
             apiKey: "",
             deleteKey: false
         )
@@ -521,12 +589,14 @@ final class SettingsViewModel: ObservableObject {
     private func applyDraft(
         endpoint: String,
         model: String,
+        format: ServiceAPIFormat,
         apiKey: String,
         deleteKey: Bool
     ) {
         isApplyingDrafts = true
         endpointDraft = endpoint
         modelDraft = model
+        formatDraft = format
         apiKeyDraft = apiKey
         deleteKeyRequested = deleteKey
         apiKeyDraftOriginKey = nil
@@ -567,7 +637,10 @@ final class SettingsViewModel: ObservableObject {
     }
 
     private func apiKeyOriginKey() -> String? {
-        try? EndpointResolver.resolve(endpointDraft).originKey
+        try? EndpointResolver.resolve(
+            endpointDraft,
+            format: formatDraft
+        ).originKey
     }
 
     private func refreshStoredKeyState() {

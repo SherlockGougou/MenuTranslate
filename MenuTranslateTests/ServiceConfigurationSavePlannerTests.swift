@@ -131,15 +131,43 @@ final class ServiceConfigurationSavePlannerTests: XCTestCase {
         }
     }
 
+    func testResponseFormatIsPersistedWithConfiguration() throws {
+        let current = try configuration(
+            address: "https://api.example.com/v1",
+            model: "model"
+        )
+
+        let plan = try ServiceConfigurationSavePlanner.makePlan(
+            address: "https://api.example.com/v1/messages",
+            model: "claude-sonnet-4-5",
+            format: .anthropicMessages,
+            currentConfiguration: current,
+            existingKeyExists: false,
+            newAPIKey: "",
+            deleteKeyRequested: false
+        )
+
+        XCTAssertEqual(plan.configuration.format, .anthropicMessages)
+        XCTAssertEqual(
+            plan.configuration.address,
+            "https://api.example.com/v1"
+        )
+    }
+
     private func configuration(
         address: String,
-        model: String
+        model: String,
+        format: ServiceAPIFormat = .openAIChat
     ) throws -> ServiceConfiguration {
-        let resolved = try EndpointResolver.resolve(address)
+        let resolved = try EndpointResolver.resolve(
+            address,
+            format: format
+        )
         return ServiceConfiguration(
             address: resolved.normalizedAddress,
             model: model,
-            originKey: resolved.originKey
+            originKey: resolved.originKey,
+            format: format
         )
     }
 }

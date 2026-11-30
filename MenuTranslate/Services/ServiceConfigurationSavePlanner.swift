@@ -32,6 +32,7 @@ enum ServiceConfigurationSavePlanner {
     static func makePlan(
         address: String,
         model: String,
+        format: ServiceAPIFormat = .openAIChat,
         currentConfiguration: ServiceConfiguration,
         existingKeyExists: Bool,
         newAPIKey: String,
@@ -42,7 +43,10 @@ enum ServiceConfigurationSavePlanner {
             throw ConfigurationSavePlanningError.missingModel
         }
 
-        let resolved = try EndpointResolver.resolve(address)
+        let resolved = try EndpointResolver.resolve(
+            address,
+            format: format
+        )
         let rawKey = newAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
         if !newAPIKey.isEmpty, rawKey.isEmpty {
             throw ConfigurationSavePlanningError.blankAPIKey
@@ -69,7 +73,8 @@ enum ServiceConfigurationSavePlanner {
             configuration: ServiceConfiguration(
                 address: resolved.normalizedAddress,
                 model: trimmedModel,
-                originKey: resolved.originKey
+                originKey: resolved.originKey,
+                format: format
             ),
             keyChange: keyChange
         )

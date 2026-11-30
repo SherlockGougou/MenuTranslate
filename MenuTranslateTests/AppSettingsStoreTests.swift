@@ -17,13 +17,15 @@ final class AppSettingsStoreTests: XCTestCase {
         XCTAssertFalse(store.hasUsableConfiguration)
 
         let resolved = try EndpointResolver.resolve(
-            "https://api.example.com/v1"
+            "https://api.example.com/v1",
+            format: .openAIResponses
         )
         store.saveConfiguration(
             ServiceConfiguration(
                 address: resolved.normalizedAddress,
                 model: "model-a",
-                originKey: resolved.originKey
+                originKey: resolved.originKey,
+                format: .openAIResponses
             )
         )
         store.targetLanguage = TargetLanguage.all.first { $0.id == "en" }!
@@ -32,6 +34,7 @@ final class AppSettingsStoreTests: XCTestCase {
         let restored = AppSettingsStore(defaults: defaults)
         XCTAssertEqual(restored.configuration.model, "model-a")
         XCTAssertEqual(restored.configuration.address, "https://api.example.com/v1")
+        XCTAssertEqual(restored.configuration.format, .openAIResponses)
         XCTAssertEqual(restored.targetLanguage.id, "en")
         XCTAssertTrue(restored.hasCompletedFirstLaunch)
         XCTAssertTrue(restored.hasUsableConfiguration)
@@ -112,6 +115,16 @@ final class AppSettingsStoreTests: XCTestCase {
 
         let store = AppSettingsStore(defaults: defaults)
         XCTAssertEqual(store.targetLanguage, .simplifiedChinese)
+    }
+
+    func testUnknownResponseFormatFallsBackToOpenAIChat() {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("future-format", forKey: "service.apiFormat")
+
+        let store = AppSettingsStore(defaults: defaults)
+
+        XCTAssertEqual(store.configuration.format, .openAIChat)
     }
 
     private func makeDefaults() -> (UserDefaults, String) {

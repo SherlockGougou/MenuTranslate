@@ -1,9 +1,11 @@
 import Foundation
 
 enum ServiceEndpointPreset: String, CaseIterable, Identifiable {
-    case openAI
-    case glm
     case deepSeek
+    case glm
+    case openAI
+    case anthropic
+    case gemini
 
     var id: String {
         rawValue
@@ -17,6 +19,10 @@ enum ServiceEndpointPreset: String, CaseIterable, Identifiable {
             return "GLM"
         case .deepSeek:
             return "DeepSeek"
+        case .anthropic:
+            return "Anthropic"
+        case .gemini:
+            return "Gemini"
         }
     }
 
@@ -28,6 +34,21 @@ enum ServiceEndpointPreset: String, CaseIterable, Identifiable {
             return "https://open.bigmodel.cn/api/paas/v4"
         case .deepSeek:
             return "https://api.deepseek.com"
+        case .anthropic:
+            return "https://api.anthropic.com/v1"
+        case .gemini:
+            return "https://generativelanguage.googleapis.com/v1beta"
+        }
+    }
+
+    var format: ServiceAPIFormat {
+        switch self {
+        case .openAI, .glm, .deepSeek:
+            return .openAIChat
+        case .anthropic:
+            return .anthropicMessages
+        case .gemini:
+            return .gemini
         }
     }
 }

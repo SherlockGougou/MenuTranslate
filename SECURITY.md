@@ -18,6 +18,7 @@
 
 - API Key 泄漏、错误写入日志或跨端点复用
 - HTTPS、回环地址和重定向校验绕过
+- 更新检测请求携带用户文本、密钥或配置，或访问非 GitHub 主机
 - 请求取消、超时或迟到响应导致的错误复制
 - 翻译历史、剪贴板或设置中的隐私边界破坏
 - 任意文件、命令或网络请求执行
@@ -25,12 +26,14 @@
 
 ## 安全模型
 
-- 应用只主动连接用户配置的 OpenAI 兼容端点。
+- 应用只主动连接用户配置的翻译端点和固定的 `api.github.com` 更新检测端点。
 - API Key 由 `SecretStoring` 存入 macOS Keychain，不写入 `UserDefaults` 或日志。
+- 翻译鉴权按协议发送：OpenAI、Responses 使用 Bearer；Anthropic 使用 `x-api-key`、`anthropic-version` 和兼容 Bearer；Gemini 使用 `x-goog-api-key`。密钥不得放入查询参数。
 - 原文和成功译文只按产品设计写入本机可清空历史；历史保存在 `UserDefaults`，不是加密数据库。
 - 成功译文会写入系统剪贴板；应用不在后台读取或监听剪贴板。
 - 远程端点必须使用 HTTPS，本机回环地址允许 HTTP，HTTP 3xx 重定向默认拒绝。
-- 项目不包含遥测、崩溃上报、账号或远程同步。
+- 更新检查只请求 GitHub Releases latest API，不携带原文、译文、API Key、历史或配置；超时 15 秒、响应上限 2 MiB，并拒绝重定向。
+- 项目不包含遥测、崩溃上报、账号或远程同步；更新检测只提示版本，不自动下载或安装。
 
 ## 不属于安全边界的项目
 

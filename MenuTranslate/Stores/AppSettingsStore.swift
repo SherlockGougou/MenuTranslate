@@ -6,6 +6,7 @@ final class AppSettingsStore: ObservableObject {
         static let address = "service.address"
         static let model = "service.model"
         static let origin = "service.origin"
+        static let apiFormat = "service.apiFormat"
         static let targetLanguage = "general.targetLanguage"
         static let translationPreferences = "general.translationPreferences"
         static let firstLaunchCompleted = "general.firstLaunchCompleted"
@@ -30,7 +31,10 @@ final class AppSettingsStore: ObservableObject {
         configuration = ServiceConfiguration(
             address: defaults.string(forKey: Keys.address) ?? "",
             model: defaults.string(forKey: Keys.model) ?? "",
-            originKey: defaults.string(forKey: Keys.origin) ?? ""
+            originKey: defaults.string(forKey: Keys.origin) ?? "",
+            format: ServiceAPIFormat(
+                rawValue: defaults.string(forKey: Keys.apiFormat) ?? ""
+            ) ?? .openAIChat
         )
         targetLanguage = TargetLanguage.resolve(
             id: defaults.string(forKey: Keys.targetLanguage)
@@ -48,6 +52,7 @@ final class AppSettingsStore: ObservableObject {
         defaults.set(configuration.address, forKey: Keys.address)
         defaults.set(configuration.model, forKey: Keys.model)
         defaults.set(configuration.originKey, forKey: Keys.origin)
+        defaults.set(configuration.format.rawValue, forKey: Keys.apiFormat)
     }
 
     func preference(for target: TargetLanguage) -> TranslationPreference {

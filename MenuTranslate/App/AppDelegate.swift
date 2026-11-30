@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var activityCoordinator: ActivityCoordinator!
     private var translationViewModel: TranslationViewModel!
     private var settingsViewModel: SettingsViewModel!
+    private var updateCheckController: UpdateCheckController!
     private var statusItemController: StatusItemController!
     private var settingsWindowController: SettingsWindowController!
 
@@ -32,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 openSettings()
             }
         }
+        updateCheckController?.checkIfNeeded()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -50,10 +52,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func configureDependencies() {
         let settingsStore = AppSettingsStore()
         let secretStore = KeychainSecretStore()
-        let translationService = OpenAICompatibleService()
+        let translationService = RemoteTranslationService()
         let activityCoordinator = ActivityCoordinator()
         let launchAtLogin = LaunchAtLoginService()
         let translationHistory = TranslationHistoryStore()
+        let currentVersion = Bundle.main.object(
+            forInfoDictionaryKey: "CFBundleShortVersionString"
+        ) as? String ?? "0.0.0"
+        let updateCheckController = UpdateCheckController(
+            service: GitHubUpdateService(appVersion: currentVersion),
+            currentVersion: currentVersion
+        )
 
         let translationViewModel = TranslationViewModel(
             settings: settingsStore,
@@ -75,11 +84,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.activityCoordinator = activityCoordinator
         self.translationViewModel = translationViewModel
         self.settingsViewModel = settingsViewModel
+        self.updateCheckController = updateCheckController
 
         settingsWindowController = SettingsWindowController(
             viewModel: settingsViewModel,
             settings: settingsStore,
-            activity: activityCoordinator
+            activity: activityCoordinator,
+            updateCheck: updateCheckController
         )
         statusItemController = StatusItemController(
             translationViewModel: translationViewModel,
@@ -111,6 +122,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.terminate(nil)
     }
 
+    @objc
+    private func openRepository() {
+        NSWorkspace.shared.open(AppLinks.repositoryURL)
+    }
+
     private func installMainMenu() {
         let mainMenu = NSMenu()
 
@@ -133,6 +149,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         settingsItem.target = self
         appMenu.addItem(settingsItem)
+        let repositoryItem = NSMenuItem(
+            title: "GitHub 仓库",
+            action: #selector(openRepository),
+            keyEquivalent: ""
+        )
+        repositoryItem.target = self
+        appMenu.addItem(repositoryItem)
         appMenu.addItem(.separator())
         let quitItem = NSMenuItem(
             title: "退出 MenuTranslate",

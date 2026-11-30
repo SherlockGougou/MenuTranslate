@@ -11,14 +11,16 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     init(
         viewModel: SettingsViewModel,
         settings: AppSettingsStore,
-        activity: ActivityCoordinator
+        activity: ActivityCoordinator,
+        updateCheck: UpdateCheckController
     ) {
         self.viewModel = viewModel
 
         let rootView = SettingsView(
             viewModel: viewModel,
             settings: settings,
-            activity: activity
+            activity: activity,
+            updateCheck: updateCheck
         )
         let hostingController = NSHostingController(rootView: rootView)
         let window = NSWindow(

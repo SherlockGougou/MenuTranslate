@@ -95,12 +95,125 @@ final class SettingsViewModelTests: XCTestCase {
         )
         XCTAssertEqual(
             try EndpointResolver.resolve(environment.viewModel.endpointDraft)
-                .requestURL.absoluteString,
+                .translationURL(model: "model").absoluteString,
             "https://open.bigmodel.cn/api/paas/v4/chat/completions"
         )
         XCTAssertEqual(environment.viewModel.modelDraft, "custom-model")
+        XCTAssertEqual(environment.viewModel.formatDraft, .openAIChat)
         XCTAssertTrue(environment.viewModel.isUsingEndpointPreset(.glm))
         XCTAssertTrue(environment.viewModel.hasUnsavedChanges)
+    }
+
+    func testAnthropicPresetSelectsMessagesFormat() throws {
+        let environment = try makeEnvironment()
+
+        environment.viewModel.applyEndpointPreset(.anthropic)
+
+        XCTAssertEqual(
+            environment.viewModel.endpointDraft,
+            "https://api.anthropic.com/v1"
+        )
+        XCTAssertEqual(
+            environment.viewModel.formatDraft,
+            .anthropicMessages
+        )
+        XCTAssertTrue(
+            environment.viewModel.isUsingEndpointPreset(.anthropic)
+        )
+    }
+
+    func testPresetOrderMatchesSupplierOrder() {
+        XCTAssertEqual(
+            ServiceEndpointPreset.allCases.map(\.displayName),
+            ["DeepSeek", "GLM", "OpenAI", "Anthropic", "Gemini"]
+        )
+    }
+
+    func testSelectingCustomEndpointClearsPreset() throws {
+        let environment = try makeEnvironment()
+        environment.viewModel.applyEndpointPreset(.deepSeek)
+
+        XCTAssertFalse(environment.viewModel.isUsingCustomEndpoint)
+        environment.viewModel.selectCustomEndpoint()
+
+        XCTAssertTrue(environment.viewModel.endpointDraft.isEmpty)
+        XCTAssertFalse(environment.viewModel.isUsingCustomEndpoint)
+    }
+
+    func testSelectingCustomEndpointKeepsTypedAddress() throws {
+        let environment = try makeEnvironment()
+        environment.viewModel.endpointDraft =
+            "https://gateway.example.com/v1"
+
+        XCTAssertTrue(environment.viewModel.isUsingCustomEndpoint)
+        environment.viewModel.selectCustomEndpoint()
+
+        XCTAssertEqual(
+            environment.viewModel.endpointDraft,
+            "https://gateway.example.com/v1"
+        )
+        XCTAssertTrue(environment.viewModel.isUsingCustomEndpoint)
+    }
+
+    func testSavePersistsResponseFormat() throws {
+        let environment = try makeEnvironment()
+        environment.viewModel.endpointDraft =
+            "https://api.anthropic.com/v1"
+        environment.viewModel.formatDraft = .anthropicMessages
+        environment.viewModel.modelDraft = "claude-sonnet-4-5"
+
+        environment.viewModel.save()
+
+        XCTAssertNil(environment.viewModel.errorMessage)
+        XCTAssertEqual(
+            environment.settings.configuration.format,
+            .anthropicMessages
+        )
+        XCTAssertEqual(
+            environment.settings.configuration.address,
+            "https://api.anthropic.com/v1"
+        )
+        XCTAssertFalse(environment.viewModel.hasUnsavedChanges)
+    }
+
+    func testFormatChangeMarksUnsavedAndClearsModels() async throws {
+        let environment = try makeEnvironment()
+        environment.translationService.modelListResult = .success(
+            ["model-a"]
+        )
+        environment.viewModel.endpointDraft =
+            "https://api.example.com/v1"
+
+        environment.viewModel.fetchModels()
+        await waitUntil {
+            environment.viewModel.modelListState == .loaded
+        }
+
+        environment.viewModel.formatDraft = .openAIResponses
+
+        XCTAssertTrue(environment.viewModel.hasUnsavedChanges)
+        XCTAssertEqual(environment.viewModel.modelListState, .idle)
+        XCTAssertTrue(environment.viewModel.availableModels.isEmpty)
+    }
+
+    func testFetchModelsUsesDraftFormat() async throws {
+        let environment = try makeEnvironment()
+        environment.translationService.modelListResult = .success(
+            ["gemini-2.5-flash"]
+        )
+        environment.viewModel.endpointDraft =
+            "https://generativelanguage.googleapis.com/v1beta"
+        environment.viewModel.formatDraft = .gemini
+
+        environment.viewModel.fetchModels()
+        await waitUntil {
+            environment.viewModel.modelListState == .loaded
+        }
+
+        XCTAssertEqual(
+            environment.translationService.listedModelsFormat,
+            .gemini
+        )
     }
 
     func testDeepSeekPresetUsesOfficialEndpoint() throws {
@@ -114,7 +227,7 @@ final class SettingsViewModelTests: XCTestCase {
         )
         XCTAssertEqual(
             try EndpointResolver.resolve(environment.viewModel.endpointDraft)
-                .requestURL.absoluteString,
+                .translationURL(model: "model").absoluteString,
             "https://api.deepseek.com/chat/completions"
         )
         XCTAssertTrue(environment.viewModel.isUsingEndpointPreset(.deepSeek))
@@ -490,6 +603,7 @@ final class MockSettingsTranslationService: TranslationServicing {
     var modelListResult: Result<[String], Error> = .success([])
     var modelListDelayNanoseconds: UInt64 = 0
     private(set) var listedModelsAddress: String?
+    private(set) var listedModelsFormat: ServiceAPIFormat?
     private(set) var listedModelsAPIKey: String?
 
     func translate(
@@ -512,9 +626,11 @@ final class MockSettingsTranslationService: TranslationServicing {
 
     func listModels(
         address: String,
+        format: ServiceAPIFormat,
         apiKey: String?
     ) async throws -> [String] {
         listedModelsAddress = address
+        listedModelsFormat = format
         listedModelsAPIKey = apiKey
         if modelListDelayNanoseconds > 0 {
             try await Task.sleep(nanoseconds: modelListDelayNanoseconds)
