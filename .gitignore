@@ -4,5 +4,9 @@ DerivedData/
 *.xcuserstate
 xcuserdata/
 MenuTranslate.xcodeproj/xcuserdata/
+*.xcresult
+*.xccheckout
+*.xcscmblueprint
+.swiftpm/
 .agent-temp/
 .codex/

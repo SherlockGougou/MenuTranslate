@@ -1,45 +1,53 @@
 # MenuTranslate
 
-macOS 菜单栏翻译工具，使用 SwiftUI 与 AppKit 构建。输入文本并按 Return 后，应用调用用户配置的 OpenAI 兼容接口，成功后将译文自动写入剪贴板。每个目标语言可独立配置翻译偏好，成功结果也会保存在本机历史中供快速复制。
+**菜单栏里的随手翻译器。输入，按 Return，直接粘贴。**
 
-产品需求见 [PRD.md](PRD.md)。
+MenuTranslate 是一个常驻 macOS 菜单栏的轻量翻译工具。它连接你选择的 OpenAI 兼容 Chat Completions 端点，成功翻译后自动把译文写入剪贴板，并可在本机保存最近 50 条可复制的翻译历史。
 
-## 已实现
+[![CI](https://github.com/SherlockGougou/MenuTranslate/actions/workflows/ci.yml/badge.svg)](https://github.com/SherlockGougou/MenuTranslate/actions/workflows/ci.yml)
+[![macOS 13+](https://img.shields.io/badge/macOS-13%2B-111111?logo=apple&logoColor=white)](https://www.apple.com/macos/)
+[![Swift 5](https://img.shields.io/badge/Swift-5-F05138?logo=swift&logoColor=white)](https://www.swift.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-- 无 Dock 图标的菜单栏应用，点击图标显示翻译面板。
-- 专属菜单栏模板图标，自动适配浅色、深色菜单栏和选中态。
-- 使用 AppIcon 资源提供 Finder 与系统界面中的应用图标。
-- 应用内也提供 `⌘⇧T` 打开翻译面板、`⌘,` 打开设置、`⌘W` 关闭设置窗口。
-- macOS 26 及以上使用 Liquid Glass 导航侧栏；内容卡片和操作按钮沿用系统标准材质；旧系统自动回退。
-- Return 翻译、Shift + Return 换行、输入法组合态保护、Esc 关闭。
-- 目标语言选择与持久化，默认简体中文；每个目标语言独立保存翻译偏好。
-- 提供自然、正式、简洁、技术四种预设风格，以及最多 1,000 字符的自定义要求。
-- 自定义要求非空时完全覆盖预设，翻译面板显示“自定义”并锁定预设切换；清空自定义要求或点击“恢复预设”后恢复原预设。
-- 设置窗口提供“翻译偏好”区块，目标语言选择位于该区块；偏好修改自动保存，请求进行中相关控件禁用。
-- 切换目标语言或当前目标语言的偏好会清空旧译文、错误和复制状态，但保留输入；请求使用提交时的配置、目标语言与偏好快照。
-- 翻译成功后自动复制，并显示“已复制”或复制失败状态。
-- 成功翻译会写入本机历史，按时间倒序保存最近 50 条；一级弹窗直接展示最近两条并支持快速复制，完整历史在二级页查看。
-- 翻译历史保存在 `UserDefaults` 的 `translation.history` 中；清空全部历史需要二次确认，失败或取消的请求不会写入历史。
-- OpenAI 兼容 `POST /chat/completions` 客户端。
-- API 地址、模型和 API Key 配置；服务配置显式保存。
-- API 地址支持快速选择 OpenAI、GLM 和 DeepSeek 的官方兼容端点。
-- 支持使用当前端点与 API Key 获取服务端模型列表，并从中选择或继续手动输入模型。
-- Keychain 存储密钥，支持替换和删除；不把密钥写入 UserDefaults 或日志。
-- 端点校验：远程必须 HTTPS，本机回环地址允许 HTTP，拒绝 3xx 重定向。
-- 连接测试、错误分类、超时、取消和迟到响应隔离。
-- 开机启动设置及“已关闭 / 已启用 / 等待批准 / 不可用”状态。
-- 翻译面板与设置窗口之间的请求互斥、未保存更改确认。
-- 核心单元测试覆盖端点、响应解析、密钥变更策略、目标语言与翻译偏好持久化、翻译历史持久化、提示词构造和复制状态。
+> 当前为 `0.1.0` 源码版本，尚未提供签名、公证的二进制安装包。界面截图使用本地 mock 服务，不包含真实密钥或个人翻译内容。
 
-## 环境
+<p align="center">
+  <img src="docs/images/translation-panel.png" width="420" alt="MenuTranslate 翻译面板，显示英文原文、中文译文和已复制状态">
+</p>
 
-- macOS 13+
-- Xcode 27+
-- XcodeGen
+## 功能
 
-## 构建运行
+- **极短路径**：点击菜单栏图标或按 `⌘⇧T`，输入文本，按 Return 翻译；成功后自动复制，按 Esc 关闭。
+- **自带模型**：配置任意 OpenAI 兼容 `POST /chat/completions` 端点，内置 OpenAI、GLM、DeepSeek 快捷地址，也可使用团队网关或本机服务。
+- **本机优先**：API Key 存入 macOS Keychain；不读取后台剪贴板，不启用遥测、账号或远程同步。
+- **近期历史**：成功翻译只在本机保存最近 50 条，空输入时直接显示最近两条，一键复制，随时可清空。
+- **翻译偏好**：为每个目标语言独立保存自然、正式、简洁、技术四种预设，或最多 1,000 字符的自定义要求。
+- **原生体验**：无 Dock 图标，支持键盘操作、输入法组合态保护、RTL 译文排版、Liquid Glass 侧栏（macOS 26+）和开机启动状态。
+
+## 界面
+
+最近翻译和翻译服务设置：
+
+<p align="center">
+  <img src="docs/images/translation-history.png" width="420" alt="MenuTranslate 最近翻译界面">
+</p>
+
+<p align="center">
+  <img src="docs/images/settings.png" width="740" alt="MenuTranslate 翻译服务设置界面">
+</p>
+
+## 快速开始
+
+### 环境
+
+- macOS 13 Ventura 或更高版本
+- Xcode 27 或更高版本
+- [XcodeGen](https://github.com/yonaskolb/XcodeGen)
 
 ```bash
+brew install xcodegen
+git clone https://github.com/SherlockGougou/MenuTranslate.git
+cd MenuTranslate
 ./script/build_and_run.sh
 ```
 
@@ -48,71 +56,81 @@ macOS 菜单栏翻译工具，使用 SwiftUI 与 AppKit 构建。输入文本并
 ```bash
 ./script/build_and_run.sh --verify
 ./script/build_and_run.sh --logs
-./script/build_and_run.sh --telemetry
 ```
 
-## 翻译偏好
+### 无需 API Key 的本地试跑
 
-每个目标语言的偏好独立保存，修改后自动生效：
-
-1. 打开“设置…”，在“翻译偏好”中选择目标语言。
-2. 选择自然、正式、简洁或技术预设。
-3. 如需更具体的语气或用词，填写自定义要求，最多 1,000 字符。非空时会完全覆盖预设。
-4. 清空自定义要求或点击“恢复预设”，即可重新使用该目标语言原先的预设。
-
-启用自定义要求后，翻译面板显示“自定义”且不能切换预设。切换目标语言或修改当前目标语言的偏好会清空旧译文、错误和复制状态，但保留输入。偏好和自定义要求保存在本地并跨启动保留。连接测试固定使用默认自然偏好。
-
-## 翻译历史
-
-每次翻译成功后会记录原文、译文、目标语言和完成时间，与剪贴板写入是否成功无关；请求失败、取消或测试连接不会生成历史。
-
-1. 输入为空且没有当前结果或错误时打开翻译面板，“最近翻译”会直接展示最近两条记录。
-2. 点击条目的复制按钮，即可把对应译文写入系统剪贴板。
-3. 点击“全部历史”或顶部的“历史”，进入完整历史页；点击“返回”回到一级面板。
-4. 点击“清空”后还需在确认条中点击“确认清空”，才会删除本机保存的所有记录。
-
-最新记录排在最前，最多保留 50 条。历史写入本机 `UserDefaults`，不会跨设备同步；设置页的隐私说明会提示本地保存行为。
-
-## 测试
-
-```bash
-./script/test.sh
-```
-
-当前包含 88 个单元测试，覆盖端点处理、模型列表、响应解析、配置与密钥变更、Keychain、目标语言与翻译偏好持久化、翻译历史持久化、提示词构造、复制和取消竞态。
-
-## 本地试跑服务
-
-无需真实 API Key，可启动仓库内的兼容 mock：
+仓库包含一个 OpenAI 兼容的本地 mock：
 
 ```bash
 python3 script/mock_openai_server.py
 ```
 
-在设置中填写：
+首次启动或“设置 → 翻译服务”中填写：
 
-- API 地址：`http://127.0.0.1:8765/v1`
-- 模型：点击“获取模型”，或任意填写非空值，例如 `mock-model`
-- API Key：留空
+- **API 地址**：`http://127.0.0.1:8765/v1`
+- **模型**：`mock-model`，或点击“获取模型”后选择
+- **API Key**：留空
 
-## 本地验证记录
+保存配置后，从菜单栏打开翻译面板即可走通“输入 → Return → 自动复制”的完整流程。
 
-- Xcode 27.2 下 Debug 构建成功，88 个单元测试全部通过。
-- 使用本机 OpenAI 兼容 mock 完成了“首次配置 → 保存 → 测试连接 → 菜单栏面板翻译 → 自动复制”的真实 UI 流程。
-- 使用临时历史数据在真实菜单栏弹出窗验证了一级页最近两条历史、二级页完整列表与返回、清空二次确认及取消、最新记录置顶、多条记录滚动、中文相对时间、RTL 译文对齐、一键复制和重新打开面板回到翻译页；测试后已恢复原偏好。
-- 设置窗口已验证模型列表状态、模型下拉选择器与手动输入并存的布局。
-- 在 macOS 27.2 上检查了设置窗口四个分页的浅色和深色外观，以及玻璃侧栏、原生侧栏选择与主要操作按钮状态。
+## 使用方式
 
-## 尚未验证或未实现
+1. 点击菜单栏图标或按 `⌘⇧T` 打开翻译面板。
+2. 输入或粘贴文本，按 Return；成功译文会显示并自动复制。
+3. 按 `⌘,` 打开设置；在“翻译偏好”中切换语言或配置语气。
+4. 输入为空时可直接复制最近两条译文，或进入“历史”查看全部记录。
+5. 按 Esc 关闭面板；请求进行中按 Esc 会先取消请求，不会复制结果。
 
-- Developer ID 签名、公证和 DMG 分发的自动化流程。当前本机安装版已使用 Developer ID 手工签名，但尚未公证。
-- macOS 27.2 上 `SMAppService.mainApp.status` 返回 `.notFound`，应用内开机启动开关因此不可用；可先在“系统设置 → 通用 → 登录项与扩展”中手动添加。
-- 真实第三方模型服务的提示词质量与兼容性矩阵，包括四种预设和自定义要求是否被不同模型稳定遵循。
-- 翻译偏好在真实设置窗口中的自动保存、请求中禁用及相关辅助功能表现尚未完成独立人工回归。
-- 设置窗口 Liquid Glass 在 macOS 13–15 的回退外观、高对比度和辅助功能大字号尚未逐项人工回归。
-- 真实 GLM、OpenAI 模型列表端点尚未使用有效密钥逐项验证；DeepSeek 的端点与响应结构已按官方文档核对。
-- 菜单栏真实鼠标左右键、浅色/深色/高对比度、VoiceOver、较大字号和 IME 的完整人工验收。
-- 翻译历史确认清空后的实际删除路径、50 条满量滚动、键盘导航和辅助功能表现尚未完成独立人工回归。
-- Intel Mac 上的运行验证。
-- 自动更新与分发流程。
+远程端点必须使用 HTTPS；`localhost`、`127.0.0.1` 和 `::1` 允许 HTTP。应用会拒绝 HTTP 重定向，并在端点 origin 变化后要求重新输入 API Key，避免把旧密钥发送到新地址。
 
+## 安全与隐私
+
+- 应用只在用户主动翻译、测试连接或获取模型时连接你配置的端点。
+- API Key 存入 Keychain；不写入 `UserDefaults`、日志或仓库。
+- 翻译历史存入本机 `UserDefaults`，最多 50 条，数据为明文，可随时清空。
+- 成功译文会写入系统剪贴板；应用不在后台读取或监听剪贴板。
+- 不包含遥测、远程崩溃上报、账号或云同步。
+
+完整说明见 [PRIVACY.md](PRIVACY.md)，安全问题请按 [SECURITY.md](SECURITY.md) 私密报告。
+
+## 工程结构
+
+| 路径 | 职责 |
+| --- | --- |
+| `MenuTranslate/App/` | App 生命周期、菜单栏状态项、弹出面板和设置窗口 |
+| `MenuTranslate/Models/` | 配置、语言、偏好、错误与历史记录 |
+| `MenuTranslate/Services/` | 网络、端点校验、提示词、Keychain、剪贴板和登录项 |
+| `MenuTranslate/Stores/` | `UserDefaults` 持久化与可观察状态 |
+| `MenuTranslate/ViewModels/` | `@MainActor` 流程编排与请求竞态处理 |
+| `MenuTranslate/Views/` | SwiftUI 界面与少量 AppKit 互操作 |
+| `MenuTranslateTests/` | XCTest 单元测试和 fake 依赖 |
+
+项目只使用 Apple 系统框架，没有第三方运行时依赖。更完整的请求流、端点安全和持久化说明见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。产品行为以 [PRD.md](PRD.md) 为准。
+
+## 开发与测试
+
+```bash
+./script/test.sh
+```
+
+当前共有 88 个 XCTest 用例，覆盖端点规范化、响应解析、配置与密钥变更、Keychain、翻译偏好、历史持久化、提示词、取消和迟到响应隔离。CI 在 GitHub 官方 `xcode-27` runner 上使用 Xcode 27.2 执行同一脚本。
+
+工程配置以 `project.yml` 为准。修改构建目标或 Info.plist 配置后运行 `xcodegen generate`，不要手工编辑生成的 `MenuTranslate.xcodeproj`。
+
+## 已知限制
+
+- 当前发布方式是源码构建，不提供已签名或公证的 DMG。
+- 界面目前只有简体中文；OCR、划词、文档翻译、收藏、搜索和跨设备同步不在当前范围。
+- Liquid Glass 侧栏需要 macOS 26+；macOS 13–15 使用材质回退，但未在每种系统版本上完成逐项人工验收。
+- 本地 ad-hoc 构建中，`SMAppService.mainApp.status` 可能返回 `.notFound`，导致应用内“开机启动”不可用；可在“系统设置 → 通用 → 登录项与扩展”中手动添加。
+- 尚未在 Intel Mac 上完成运行验证。
+- 不同 OpenAI 兼容服务对提示词、模型列表和响应格式的遵循程度可能不同；真实提供商兼容性需要按所用服务单独确认。
+
+## 参与贡献
+
+欢迎提交 Bug、文档修正和符合产品范围的改进。开始前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 和 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)。安全漏洞请不要公开提交，使用 [SECURITY.md](SECURITY.md) 中的私密报告入口。
+
+## 许可证
+
+本项目使用 [MIT License](LICENSE)。
