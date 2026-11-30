@@ -1,0 +1,84 @@
+name: MenuTranslate
+
+options:
+  bundleIdPrefix: tech.heartcraft
+  createIntermediateGroups: true
+  deploymentTarget:
+    macOS: "13.0"
+
+settings:
+  base:
+    SWIFT_VERSION: 5.0
+    SWIFT_STRICT_CONCURRENCY: minimal
+    MACOSX_DEPLOYMENT_TARGET: 13.0
+    CODE_SIGN_STYLE: Automatic
+    CODE_SIGN_IDENTITY: "-"
+    DEVELOPMENT_TEAM: ""
+    ENABLE_HARDENED_RUNTIME: YES
+    CURRENT_PROJECT_VERSION: 1
+    MARKETING_VERSION: 0.1.0
+    DEAD_CODE_STRIPPING: YES
+
+targets:
+  MenuTranslate:
+    type: application
+    platform: macOS
+    deploymentTarget: "13.0"
+    sources:
+      - path: MenuTranslate
+    info:
+      path: MenuTranslate/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: MenuTranslate
+        CFBundleName: MenuTranslate
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.productivity
+        LSUIElement: true
+        NSHighResolutionCapable: true
+        NSPrincipalClass: NSApplication
+        NSHumanReadableCopyright: ""
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: tech.heartcraft.translate
+        PRODUCT_NAME: MenuTranslate
+        GENERATE_INFOPLIST_FILE: NO
+        ENABLE_APP_SANDBOX: NO
+        COMBINE_HIDPI_IMAGES: YES
+
+  MenuTranslateTests:
+    type: bundle.unit-test
+    platform: macOS
+    deploymentTarget: "13.0"
+    sources:
+      - path: MenuTranslateTests
+    dependencies:
+      - target: MenuTranslate
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: tech.heartcraft.translate.tests
+        GENERATE_INFOPLIST_FILE: YES
+        MACOSX_DEPLOYMENT_TARGET: 14.0
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/MenuTranslate.app/Contents/MacOS/MenuTranslate
+        BUNDLE_LOADER: $(TEST_HOST)
+        SKIP_INSTALL: YES
+
+schemes:
+  MenuTranslate:
+    build:
+      targets:
+        MenuTranslate: all
+        MenuTranslateTests:
+          - test
+    run:
+      config: Debug
+    test:
+      config: Debug
+      gatherCoverageData: true
+      environmentVariables:
+        MENUTRANSLATE_TEST_HOST: "1"
+      targets:
+        - MenuTranslateTests
+
